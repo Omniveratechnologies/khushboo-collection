@@ -1,0 +1,44 @@
+services:
+  mongodb:
+    image: mongo:7.0
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGODB_ROOT_USERNAME:-}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_ROOT_PASSWORD:-}
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh --quiet --eval
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    ports:
+      - "5051:5051"
+    environment:
+      NODE_ENV: production
+      PORT: 5051
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/khushboo}
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_USERNAME: ${ADMIN_USERNAME}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:5051}
+      CLOUDINARY_URL: ${CLOUDINARY_URL}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
+      PAYU_KEY: ${PAYU_KEY}
+      PAYU_SALT: ${PAYU_SALT}
+      PAYU_ENV: ${PAYU_ENV:-test}
+    env_file:
+      - .env
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:
