@@ -45,8 +45,13 @@ async function seedAdmin() {
 }
 
 function configureApp() {
-  const clientOrigin = process.env.CLIENT_ORIGIN || "http://localhost:5173";
   const isProduction = process.env.NODE_ENV === "production";
+  const configuredOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+  const allowedOrigins = new Set(configuredOrigins);
+  if (!isProduction) allowedOrigins.add("http://localhost:5173");
 
   app.disable("x-powered-by");
   app.use(compression());
@@ -74,7 +79,19 @@ function configureApp() {
         : { maxAge: 0 },
     }),
   );
-  app.use(cors({ origin: clientOrigin, credentials: true }));
+  app.use(cors({
+    origin(origin, callback) {
+      // Requests without an Origin header (health checks/server-to-server) are allowed.
+      if (!origin || allowedOrigins.has(origin.replace(/\/$/, ""))) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin not allowed by CORS: ${origin}`));
+    },
+    credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
+    optionsSuccessStatus: 204,
+  }));
   app.use(express.json({ limit: "20kb" }));
   app.use(express.urlencoded({ extended: false, limit: "20kb" }));
   app.use(cookieParser());

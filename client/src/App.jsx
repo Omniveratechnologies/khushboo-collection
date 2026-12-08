@@ -129,8 +129,17 @@ function adminSectionLabel(section) {
   return storyIndex === -1 ? section?.label || "" : `Image ${storyIndex + 1}`;
 }
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+function apiUrl(path) {
+  if (typeof Request !== "undefined" && path instanceof Request) path = path.url;
+  const value = String(path);
+  if (/^https?:\/\//i.test(value)) return value;
+  return `${API_BASE_URL}${value.startsWith("/") ? value : `/${value}`}`;
+}
+
 function requestMedia() {
-  return fetch("/api/media")
+  return apiFetch("/api/media")
     .then(async (response) => {
       if (!response.ok) throw new Error("Could not load storefront images.");
       return response.json();
@@ -191,7 +200,11 @@ async function apiFetch(input, options = {}) {
     headers["Content-Type"] = headers["Content-Type"] || "application/json";
     options.body = JSON.stringify({ ...options.body, csrfToken });
   }
-  return fetch(input, { ...options, headers });
+  return globalThis.fetch(apiUrl(input), {
+    credentials: options.credentials || "include",
+    ...options,
+    headers,
+  });
 }
 
 function saveCart(cart) {
@@ -432,7 +445,7 @@ function ContactDialog({ onClose }) {
     setError("");
     try {
       const details = Object.fromEntries(new FormData(event.currentTarget).entries());
-      const response = await fetch("/api/leads", {
+      const response = await apiFetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(details),
@@ -513,7 +526,7 @@ function Storefront() {
   const [contactOpen, setContactOpen] = useState(false);
   useEffect(() => {
     requestMedia().then(setMedia);
-    fetch("/api/products")
+    apiFetch("/api/products")
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || "Could not load products.");
@@ -543,7 +556,7 @@ function Storefront() {
     const status = params.get("payment");
     const ref = params.get("ref");
     if (!status || !ref) return;
-    fetch(`/api/orders/status/${encodeURIComponent(ref)}`)
+    apiFetch(`/api/orders/status/${encodeURIComponent(ref)}`)
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || "Could not verify order status.");
@@ -664,7 +677,7 @@ function ProductDetailsPage({ productId }) {
   const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
-    fetch("/api/products")
+    apiFetch("/api/products")
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || "Could not load this product.");
@@ -732,7 +745,7 @@ function CheckoutPage() {
   const [cart, setCart] = useState(readSavedCart);
 
   useEffect(() => {
-    fetch("/api/products")
+    apiFetch("/api/products")
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || "Could not load your order.");
@@ -757,7 +770,7 @@ function CheckoutPage() {
     setCheckoutError("");
     try {
       const customer = Object.fromEntries(new FormData(event.currentTarget).entries());
-      const response = await fetch("/api/orders", {
+      const response = await apiFetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -881,7 +894,7 @@ function AdminLogin({ onLogin }) {
     setError("");
     setLoading(true);
     try {
-      const response = await fetch("/api/auth/login", {
+      const response = await apiFetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -944,7 +957,7 @@ function AdminPanel({ onLogout }) {
   async function loadMedia() {
     setLoading(true);
     try {
-      const response = await fetch("/api/media/admin", { credentials: "include" });
+      const response = await apiFetch("/api/media/admin", { credentials: "include" });
       if (response.status === 401) return onLogout();
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Could not load your image library.");
@@ -959,7 +972,7 @@ function AdminPanel({ onLogout }) {
   async function loadProducts() {
     setProductsLoading(true);
     try {
-      const response = await fetch("/api/products/admin", { credentials: "include" });
+      const response = await apiFetch("/api/products/admin", { credentials: "include" });
       if (response.status === 401) return onLogout();
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Could not load products.");
@@ -974,7 +987,7 @@ function AdminPanel({ onLogout }) {
   async function loadOrders() {
     setOrdersLoading(true);
     try {
-      const response = await fetch("/api/orders/admin", { credentials: "include" });
+      const response = await apiFetch("/api/orders/admin", { credentials: "include" });
       if (response.status === 401) return onLogout();
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Could not load orders.");
@@ -989,7 +1002,7 @@ function AdminPanel({ onLogout }) {
   async function loadLeads() {
     setLeadsLoading(true);
     try {
-      const response = await fetch("/api/leads/admin", { credentials: "include" });
+      const response = await apiFetch("/api/leads/admin", { credentials: "include" });
       if (response.status === 401) return onLogout();
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Could not load customer inquiries.");
@@ -1006,7 +1019,7 @@ function AdminPanel({ onLogout }) {
     loadProducts();
     loadOrders();
     loadLeads();
-    fetch("/api/health")
+    apiFetch("/api/health")
       .then((response) => response.json())
       .then((result) => setCloudinaryConfigured(Boolean(result.cloudinaryConfigured)))
       .catch(() => setCloudinaryConfigured(false));
@@ -1059,7 +1072,7 @@ function AdminPanel({ onLogout }) {
       files.forEach((file) => body.append("media", file));
       const uploadUrl = files.length > 1 ? "/api/media/hero-batch" : "/api/media";
       const csrfToken = readCsrfToken();
-      const response = await fetch(uploadUrl, {
+      const response = await apiFetch(uploadUrl, {
         method: "POST",
         credentials: "include",
         body,
@@ -1095,7 +1108,7 @@ function AdminPanel({ onLogout }) {
     setNotice(null);
     try {
       const csrfToken = readCsrfToken();
-      const response = await fetch(`/api/media/${item._id}`, {
+      const response = await apiFetch(`/api/media/${item._id}`, {
         method: "DELETE",
         credentials: "include",
         ...(csrfToken && { headers: { "x-csrf-token": csrfToken } }),
@@ -1126,7 +1139,7 @@ function AdminPanel({ onLogout }) {
       body.append("stock", productStock);
       productFiles.forEach((image) => body.append("images", image));
       const csrfToken = readCsrfToken();
-      const response = await fetch("/api/products", {
+      const response = await apiFetch("/api/products", {
         method: "POST",
         credentials: "include",
         body,
@@ -1164,7 +1177,7 @@ function AdminPanel({ onLogout }) {
       const body = new FormData();
       images.forEach((image) => body.append("images", image));
       const csrfToken = readCsrfToken();
-      const response = await fetch(`/api/products/${product._id}/images`, {
+      const response = await apiFetch(`/api/products/${product._id}/images`, {
         method: "POST",
         credentials: "include",
         body,
@@ -1186,7 +1199,7 @@ function AdminPanel({ onLogout }) {
     if (!window.confirm(`Remove this photo from "${product.name}"?`)) return;
     try {
       const csrfToken = readCsrfToken();
-      const response = await fetch(`/api/products/${product._id}/images/${image._id}`, {
+      const response = await apiFetch(`/api/products/${product._id}/images/${image._id}`, {
         method: "DELETE",
         credentials: "include",
         ...(csrfToken && { headers: { "x-csrf-token": csrfToken } }),
@@ -1232,7 +1245,7 @@ function AdminPanel({ onLogout }) {
           credentials: "include",
           body: JSON.stringify({ stock: product.stock, active: true }),
         };
-      const response = await fetch(`/api/products/${product._id}`, request);
+      const response = await apiFetch(`/api/products/${product._id}`, request);
       const result = await response.json();
       if (response.status === 401) return onLogout();
       if (!response.ok) throw new Error(result.message || "Could not remove this product.");
@@ -1565,7 +1578,7 @@ export default function App() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    fetch("/api/auth/me", { credentials: "include" })
+    apiFetch("/api/auth/me", { credentials: "include" })
       .then((response) => setAuthenticated(response.ok))
       .catch(() => setAuthenticated(false))
       .finally(() => setChecking(false));
@@ -1574,7 +1587,7 @@ export default function App() {
   async function logout() {
     try {
       const csrfToken = readCsrfToken();
-      await fetch("/api/auth/logout", {
+      await apiFetch("/api/auth/logout", {
         method: "POST",
         credentials: "include",
         ...(csrfToken && { headers: { "x-csrf-token": csrfToken } }),
