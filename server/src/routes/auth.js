@@ -17,9 +17,17 @@ const router = Router();
 
 const isProduction = process.env.NODE_ENV === "production";
 
-if (isProduction && !process.env.JWT_SECRET) {
-  throw new Error("JWT_SECRET is required in production.");
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (isProduction && (!JWT_SECRET || JWT_SECRET.length < 32)) {
+  throw new Error("A JWT_SECRET of at least 32 characters is required in production.");
 }
+
+const SESSION_DURATION = 8 * 60 * 60 * 1000;
+
+const COOKIE_DOMAIN = isProduction
+  ? ".khushboocollection.store"
+  : undefined;
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -31,25 +39,43 @@ const loginLimiter = rateLimit({
   },
 });
 
-// Cross-origin authentication cookies
+// Admin session cookie
 const cookieOptions = {
   httpOnly: true,
   secure: isProduction,
-  sameSite: isProduction ? "none" : "lax",
+  sameSite: "lax",
+  domain: COOKIE_DOMAIN,
   path: "/",
-  maxAge: 8 * 60 * 60 * 1000,
+  maxAge: SESSION_DURATION,
 };
 
-// CSRF cookie
+// CSRF cookie - readable by frontend JavaScript
 const csrfCookieOptions = {
   httpOnly: false,
   secure: isProduction,
-  sameSite: isProduction ? "none" : "lax",
+  sameSite: "lax",
+  domain: COOKIE_DOMAIN,
   path: "/",
-  maxAge: 8 * 60 * 60 * 1000,
+  maxAge: SESSION_DURATION,
 };
 
-// Generate secure CSRF token
+// Cookie clearing options must match cookie scope.
+const clearCookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: "lax",
+  domain: COOKIE_DOMAIN,
+  path: "/",
+};
+
+const clearCsrfCookieOptions = {
+  httpOnly: false,
+  secure: isProduction,
+  sameSite: "lax",
+  domain: COOKIE_DOMAIN,
+  path: "/",
+};
+
 function generateCsrfToken() {
   return randomBytes(32).toString("hex");
 }
@@ -90,29 +116,29 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       });
     }
 
-    if (!process.env.JWT_SECRET) {
-      throw new Error("JWT_SECRET is not configured.");
+    if (!JWT_SECRET) {
+      return res.status(500).json({
+        message: "Authentication is not configured on the server.",
+      });
     }
 
     const token = jwt.sign(
       { sub: admin.id },
-      process.env.JWT_SECRET,
+      JWT_SECRET,
       { expiresIn: "8h" }
     );
 
     const csrfToken = generateCsrfToken();
 
     res.cookie("admin_session", token, cookieOptions);
-
     res.cookie("csrf_token", csrfToken, csrfCookieOptions);
 
     return res.status(200).json({
       success: true,
       username: admin.username,
     });
-
   } catch (error) {
-    next(error);
+    return next(error);
   }
 });
 
@@ -127,19 +153,8 @@ router.get("/me", requireAdmin, async (req, res, next) => {
       .select("username");
 
     if (!admin) {
-      res.clearCookie("admin_session", {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: isProduction ? "none" : "lax",
-        path: "/",
-      });
-
-      res.clearCookie("csrf_token", {
-        httpOnly: false,
-        secure: isProduction,
-        sameSite: isProduction ? "none" : "lax",
-        path: "/",
-      });
+      res.clearCookie("admin_session", clearCookieOptions);
+      res.clearCookie("csrf_token", clearCsrfCookieOptions);
 
       return res.status(401).json({
         message: "Administrator account not found.",
@@ -149,9 +164,8 @@ router.get("/me", requireAdmin, async (req, res, next) => {
     return res.status(200).json({
       username: admin.username,
     });
-
   } catch (error) {
-    next(error);
+    return next(error);
   }
 });
 
@@ -164,20 +178,9 @@ router.post(
   "/logout",
   requireAdmin,
   requireCsrf,
-  async (req, res) => {
-    res.clearCookie("admin_session", {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
-      path: "/",
-    });
-
-    res.clearCookie("csrf_token", {
-      httpOnly: false,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
-      path: "/",
-    });
+  async (_req, res) => {
+    res.clearCookie("admin_session", clearCookieOptions);
+    res.clearCookie("csrf_token", clearCsrfCookieOptions);
 
     return res.status(200).json({
       success: true,
