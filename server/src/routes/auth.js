@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
@@ -30,7 +31,7 @@ const csrfCookieOptions = {
 };
 
 function generateCsrfToken() {
-  return require("crypto").randomBytes(32).toString("hex");
+  return randomBytes(32).toString("hex");
 }
 
 router.post("/login", loginLimiter, async (req, res, next) => {
