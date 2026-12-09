@@ -29,8 +29,12 @@ import {
 // INITIAL CONFIGURATION
 // ==========================================
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
+// Load local environment variables.
+// On Render, configure environment variables
+// through the Render dashboard.
 dotenv.config({
   path: path.resolve(__dirname, "../../.env"),
 });
@@ -64,7 +68,7 @@ function validateEnvironment() {
     missing.push("CLIENT_ORIGIN");
   }
 
-  if (missing.length) {
+  if (missing.length > 0) {
     throw new Error(
       `Missing required environment variable(s): ${missing.join(", ")}`
     );
@@ -87,7 +91,9 @@ async function seedAdmin() {
   const existing = await Admin.findOne({ username });
 
   if (existing) {
-    console.info("Existing administrator account found.");
+    console.info(
+      "Existing administrator account found."
+    );
     return;
   }
 
@@ -123,7 +129,9 @@ function configureApp() {
     "http://localhost:5173"
   )
     .split(",")
-    .map((origin) => origin.trim().replace(/\/$/, ""))
+    .map((origin) =>
+      origin.trim().replace(/\/+$/, "")
+    )
     .filter(Boolean);
 
   const allowedOrigins = new Set(configuredOrigins);
@@ -214,12 +222,14 @@ function configureApp() {
   app.use(
     cors({
       origin(origin, callback) {
-        // Allow server-to-server and health-check requests.
+        // Allow server-to-server requests
+        // and health-check requests.
         if (!origin) {
           return callback(null, true);
         }
 
-        const normalizedOrigin = origin.replace(/\/$/, "");
+        const normalizedOrigin =
+          origin.replace(/\/+$/, "");
 
         if (allowedOrigins.has(normalizedOrigin)) {
           return callback(null, true);
@@ -277,10 +287,26 @@ function configureApp() {
   app.use(cookieParser());
 
   // ========================================
+  // BACKEND ROOT ROUTE
+  // ========================================
+
+  // Frontend is hosted separately.
+  // Backend serves API endpoints only.
+
+  app.get("/", (_req, res) => {
+    return res.status(200).json({
+      success: true,
+      message:
+        "Khushboo Collection API is running.",
+      status: "online",
+    });
+  });
+
+  // ========================================
   // HEALTH CHECK
   // ========================================
 
-  app.get("/api/health", async (_req, res) => {
+  app.get("/api/health", (_req, res) => {
     const dbReady =
       mongoose.connection.readyState === 1;
 
@@ -317,35 +343,24 @@ function configureApp() {
   app.use("/api/leads", leadRoutes);
 
   // ========================================
-  // FRONTEND STATIC FILES
+  // API NOT FOUND HANDLER
   // ========================================
 
-  const clientDist = path.resolve(
-    __dirname,
-    "../../client/dist"
-  );
+  // No frontend static files or SPA fallback.
+  // Frontend is deployed independently.
 
-  app.use(express.static(clientDist));
-
-  // ========================================
-  // SPA FALLBACK
-  // ========================================
-
-  app.get(/.*/, (req, res, next) => {
+  app.use((req, res) => {
     if (req.path.startsWith("/api/")) {
       return res.status(404).json({
+        success: false,
         message: "API route not found.",
       });
     }
 
-    return res.sendFile(
-      path.join(clientDist, "index.html"),
-      (error) => {
-        if (error) {
-          next(error);
-        }
-      }
-    );
+    return res.status(404).json({
+      success: false,
+      message: "Route not found.",
+    });
   });
 
   // ========================================
@@ -361,7 +376,8 @@ function configureApp() {
       error instanceof mongoose.Error.ValidationError
     ) {
       return res.status(400).json({
-        message: "The submitted details are invalid.",
+        message:
+          "The submitted details are invalid.",
       });
     }
 
@@ -407,18 +423,21 @@ function configureApp() {
     });
 
     // Handle rejected CORS origins explicitly.
+
     if (
       error.message.startsWith(
         "Origin not allowed by CORS"
       )
     ) {
       return res.status(403).json({
-        message: "Request origin is not allowed.",
+        message:
+          "Request origin is not allowed.",
       });
     }
 
     return res.status(500).json({
-      message: "Something went wrong. Please try again.",
+      message:
+        "Something went wrong. Please try again.",
     });
   });
 }
@@ -435,6 +454,10 @@ export { app };
 
 async function start() {
   validateEnvironment();
+
+  // ========================================
+  // CLOUDINARY CONFIGURATION
+  // ========================================
 
   configureCloudinary({
     url: process.env.CLOUDINARY_URL,
@@ -469,7 +492,9 @@ async function start() {
     }
   );
 
-  console.info("MongoDB connected successfully.");
+  console.info(
+    "MongoDB connected successfully."
+  );
 
   // ========================================
   // ADMIN INITIALIZATION
@@ -539,8 +564,7 @@ process.on("SIGINT", () => shutdown("SIGINT"));
 
 if (
   process.argv[1] &&
-  import.meta.url ===
-    `file://${path.resolve(process.argv[1])}`
+  path.resolve(process.argv[1]) === __filename
 ) {
   start().catch((error) => {
     console.error(
