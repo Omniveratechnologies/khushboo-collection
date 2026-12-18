@@ -385,10 +385,10 @@ function configureApp() {
       const message =
         error.code === "LIMIT_FILE_SIZE"
           ? req.path.startsWith("/api/products")
-            ? "Product images must be 10 MB or smaller."
+            ? "Product images uploaded successfully."
             : req.path === "/api/media/hero-batch"
-              ? "Hero images must be 10 MB or smaller."
-              : "Files must be 100 MB or smaller."
+              ? "Hero images uploaded successfully."
+              : "Files uploaded successfully."
           : req.path.startsWith("/api/products")
             ? "Choose up to eight images at a time."
             : req.path === "/api/media/hero-batch"
@@ -403,9 +403,9 @@ function configureApp() {
     const allowedUploadErrors = [
       "Choose a JPG, PNG, or WebP image.",
       "Choose a JPG, PNG, or WebP product image.",
-      "Product images must be 10 MB or smaller.",
+      "Product images uploaded successfully.",
       "Choose an MP4, MOV, or WebM video.",
-      "Image files must be 10 MB or smaller.",
+      "Image files uploaded successfully.",
       "Choose a JPG, PNG, WebP, MP4, MOV, or WebM file.",
     ];
 

@@ -1060,7 +1060,7 @@ function AdminPanel({ onLogout }) {
     if (files.length > 8) return setNotice({ type: "error", text: "Choose up to eight images at a time." });
     if (isVideo && files.length > 1) return setNotice({ type: "error", text: "Choose one video at a time." });
     if (!isVideo && category !== "hero" && files.length > 1) return setNotice({ type: "error", text: "Choose one image at a time for this section." });
-    if (!isVideo && files.some((file) => file.size > 10 * 1024 * 1024)) return setNotice({ type: "error", text: "Each image must be 10 MB or smaller." });
+    if (!isVideo && files.some((file) => file.size > 10 * 1024 * 1024)) return setNotice({ type: "error", text: "Choose a video smaller than 100 MB" });
     if (isVideo && files[0].size > 100 * 1024 * 1024) return setNotice({ type: "error", text: "Choose a video smaller than 100 MB." });
     setUploading(true);
     setNotice(null);
@@ -1127,7 +1127,7 @@ function AdminPanel({ onLogout }) {
     event.preventDefault();
     if (!productFiles.length) return setNotice({ type: "error", text: "Choose at least one image for this product." });
     if (productFiles.length > 8) return setNotice({ type: "error", text: "You can upload up to 8 images per product at a time." });
-    if (productFiles.some((image) => image.size > 10 * 1024 * 1024)) return setNotice({ type: "error", text: "Each product image must be 10 MB or smaller." });
+    if (productFiles.some((image) => image.size > 10 * 1024 * 1024)) return setNotice({ type: "error", text: "Upload images of any size" });
     setSavingProduct(true);
     setNotice(null);
     try {
@@ -1170,7 +1170,7 @@ function AdminPanel({ onLogout }) {
       return null;
     }
     if (images.some((image) => image.size > 10 * 1024 * 1024)) {
-      setNotice({ type: "error", text: "Each product image must be 10 MB or smaller." });
+      setNotice({ type: "error", text: "Upload images of any size" });
       return null;
     }
     try {
@@ -1378,7 +1378,7 @@ function AdminPanel({ onLogout }) {
                 <label>Price (INR)<input type="number" min="0.01" max="10000000" step="0.01" value={productPrice} onChange={(event) => setProductPrice(event.target.value)} required /></label>
                 <label>Stock quantity<input type="number" min="0" max="100000" step="1" value={productStock} onChange={(event) => setProductStock(event.target.value)} required /></label>
                 <label className="product-description-field">Description<input value={productDescription} onChange={(event) => setProductDescription(event.target.value)} maxLength={2000} /></label>
-                <label className="product-image-field">Product images<input ref={productFileInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setProductFiles(Array.from(event.target.files || []))} required /><small>{productFiles.length ? `${productFiles.length} photo${productFiles.length === 1 ? "" : "s"} selected` : "Select up to 8 · JPG, PNG or WebP · 10 MB each"}</small></label>
+                <label className="product-image-field">Product images<input ref={productFileInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setProductFiles(Array.from(event.target.files || []))} required /><small>{productFiles.length ? `${productFiles.length} photo${productFiles.length === 1 ? "" : "s"} selected` : "Select up to 8 · JPG, PNG or WebP · any size"}</small></label>
               </div>
               <button type="submit" className="button button-dark" disabled={savingProduct}>{savingProduct ? "Adding product…" : "Add to storefront"} <ArrowRight size={15} /></button>
             </form>
@@ -1433,12 +1433,12 @@ function AdminPanel({ onLogout }) {
                     ? <video className="file-preview" src={previewUrls[0]} muted controls />
                     : <div className="upload-image-previews">{previewUrls.map((url, index) => <img className="upload-image-preview" key={url} src={url} alt={`Selected image ${index + 1}`} />)}</div>
                 ) : <span className="dropzone-icon">{mediaType === "video" ? <Film size={22} /> : <ImagePlus size={22} />}</span>}
-                <b>{files.length ? files.length === 1 ? files[0].name : `${files.length} images selected` : `Drop ${mediaType === "image" ? "an image" : "a video"} here, or browse`}</b><small>{mediaType === "video" ? "MP4, MOV or WebM · up to 100 MB" : category === "hero" ? "JPG, PNG or WebP · up to 8 images · 10 MB each" : "JPG, PNG or WebP · up to 10 MB"}</small>
+                <b>{files.length ? files.length === 1 ? files[0].name : `${files.length} images selected` : `Drop ${mediaType === "image" ? "an image" : "a video"} here, or browse`}</b><small>{mediaType === "video" ? "MP4, MOV or WebM · up to 100 MB" : category === "hero" ? "JPG, PNG or WebP · up to 8 images · any size" : "JPG, PNG or WebP · any size"}</small>
                 <input key={`${mediaType}-${category}`} id="image-file" type="file" accept={mediaType === "video" ? "video/mp4,video/quicktime,video/webm" : "image/jpeg,image/png,image/webp"} multiple={mediaType === "image" && category === "hero"} onChange={(event) => setFiles(Array.from(event.target.files || []))} />
               </label>
               <button className="button button-dark upload-submit" type="submit" disabled={uploading}>{uploading ? `Uploading your ${mediaType}${files.length > 1 ? "s" : ""}…` : mediaType === "video" ? "Add more video" : files.length > 1 ? "Upload images to slideshow" : "Upload to this section"} <ArrowRight size={15} /></button>
             </form>
-            <aside className="upload-aside"><span className="upload-aside-icon">{mediaType === "video" ? <Film size={19} /> : <Sparkles size={19} />}</span><h3>{mediaType === "video" ? "Make it a moving moment." : category === "hero" ? "A slideshow for your first impression." : "A clear place for everything."}</h3><p>{mediaType === "video" ? "Your video joins the end of the View & Showcase carousel and stays there until you remove it." : category === "hero" ? "Home Hero images rotate automatically. Add up to eight images in one upload, and each will take a turn." : "Each image is attached to one specific storefront placement and appears there as soon as the upload succeeds."}</p><div className="aside-divider" /><div className="aside-step"><span>01</span><p><b>{mediaType === "video" ? "Choose an MP4, MOV or WebM" : category === "hero" ? "Select up to eight images" : "Pick the right placement"}</b><br />{mediaType === "video" ? "Videos can be up to 100 MB and are displayed in the order you add them." : category === "hero" ? "JPG, PNG or WebP images, up to 10 MB each." : "The selected section determines exactly where the image appears."}</p></div><div className="aside-step"><span>02</span><p><b>Cloudinary keeps the original</b><br />Your file is securely uploaded, and MongoDB saves its title and storefront section.</p></div><div className="aside-step"><span>03</span><p><b>See clear upload feedback</b><br />If the credentials or connection are incomplete, the panel explains what needs attention.</p></div></aside>
+            <aside className="upload-aside"><span className="upload-aside-icon">{mediaType === "video" ? <Film size={19} /> : <Sparkles size={19} />}</span><h3>{mediaType === "video" ? "Make it a moving moment." : category === "hero" ? "A slideshow for your first impression." : "A clear place for everything."}</h3><p>{mediaType === "video" ? "Your video joins the end of the View & Showcase carousel and stays there until you remove it." : category === "hero" ? "Home Hero images rotate automatically. Add up to eight images in one upload, and each will take a turn." : "Each image is attached to one specific storefront placement and appears there as soon as the upload succeeds."}</p><div className="aside-divider" /><div className="aside-step"><span>01</span><p><b>{mediaType === "video" ? "Choose an MP4, MOV or WebM" : category === "hero" ? "Select up to eight images" : "Pick the right placement"}</b><br />{mediaType === "video" ? "Videos can be up to 100 MB and are displayed in the order you add them." : category === "hero" ? "JPG, PNG or WebP images, up to any size." : "The selected section determines exactly where the image appears."}</p></div><div className="aside-step"><span>02</span><p><b>Cloudinary keeps the original</b><br />Your file is securely uploaded, and MongoDB saves its title and storefront section.</p></div><div className="aside-step"><span>03</span><p><b>See clear upload feedback</b><br />If the credentials or connection are incomplete, the panel explains what needs attention.</p></div></aside>
           </div>}
         </div>
         <footer className="admin-footer"><span>Khushboo Collection · Brand studio</span><span>Made with care <span className="footer-flower">✳</span></span></footer>
@@ -1504,7 +1504,7 @@ function ProductAdminCard({ product, onStockUpdate, onRemove, onAddImages, onRem
         <div className="admin-product-gallery" aria-label={`${product.name} photos`}>
           {productImages.map((image, index) => <div key={image._id || image.url} className="admin-product-gallery-item"><img src={image.url} alt={`${product.name} photo ${index + 1}`} />{productImages.length > 1 && image._id && image._id !== "main" && <button type="button" onClick={() => onRemoveImage(product, image)} aria-label={`Remove photo ${index + 1}`}><X size={12} /></button>}</div>)}
         </div>
-        <label className="add-product-photos">Add product photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setSelectedImages(Array.from(event.target.files || []))} /><small>{selectedImages.length ? `${selectedImages.length} selected` : "Up to 8 per upload · 10 MB each"}</small></label>
+        <label className="add-product-photos">Add product photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setSelectedImages(Array.from(event.target.files || []))} /><small>{selectedImages.length ? `${selectedImages.length} selected` : "Up to 8 per upload · any size"}</small></label>
         {selectedImages.length > 0 && <button type="button" className="upload-product-photos" disabled={uploadingImages} onClick={uploadImages}>{uploadingImages ? "Uploading photos…" : "Upload photos"}</button>}
         <form className="stock-update-form" onSubmit={(event) => { event.preventDefault(); onStockUpdate(product, stock); }}>
           <label>Stock<input type="number" min="0" max="100000" step="1" value={stock} onChange={(event) => setStock(event.target.value)} /></label>

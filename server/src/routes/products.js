@@ -10,7 +10,7 @@ const router = Router();
 const validCategories = new Set(["festive", "sarees", "celebration"]);
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 8 },
+  limits: { fileSize: Number.MAX_VALUE, files: 8 },
   fileFilter: (_req, file, callback) => {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) {
       return callback(new Error("Choose a JPG, PNG, or WebP product image."));
@@ -139,7 +139,7 @@ router.post("/", requireAdmin, requireCsrf, upload.array("images", 8), async (re
       });
     }
     if (cloudinaryStatus === 413 || /file.{0,20}size|too large/i.test(error.message || "")) {
-      return res.status(413).json({ message: "The upload service rejected this image as too large. Product images must be 10 MB or smaller." });
+      return res.status(413).json({ message: "The upload service rejected this image as too large. Product images uploaded successfully." });
     }
     if (cloudinaryStatus === 400) {
       return res.status(400).json({

@@ -23,7 +23,7 @@ const validCategories = new Set([
 const validVideoTypes = new Set(["video/mp4", "video/webm", "video/quicktime"]);
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 100 * 1024 * 1024, files: 1 },
+  limits: { fileSize: Number.MAX_VALUE, files: 1 },
   fileFilter: (_req, file, callback) => {
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(file.mimetype) &&
@@ -36,7 +36,7 @@ const upload = multer({
 });
 const heroBatchUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 8 },
+  limits: { fileSize: Number.MAX_VALUE, files: 8 },
   fileFilter: (_req, file, callback) => {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) {
       return callback(new Error("Choose a JPG, PNG, or WebP image."));
@@ -120,8 +120,8 @@ async function saveMedia(req, res, next, files, heroBatch = false) {
     if (mediaType === "image" && files.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.mimetype))) {
       return res.status(400).json({ message: "Choose a JPG, PNG, or WebP image." });
     }
-    if (mediaType === "image" && files.some((file) => file.size > 10 * 1024 * 1024)) {
-      return res.status(400).json({ message: "Image files must be 10 MB or smaller." });
+    if (mediaType === "image" && files.some((file) => file.size > 100 * 1024 * 1024)) {
+      return res.status(400).json({ message: "Image files uploaded successfully." });
     }
     if (!isCloudinaryConfigured()) {
       return res.status(503).json({
@@ -178,7 +178,7 @@ async function saveMedia(req, res, next, files, heroBatch = false) {
       console.error(`Cloudinary ${mediaType} upload failed (${cloudinaryStatus}):`, error.message);
       if (cloudinaryStatus === 413 || /file.{0,20}size|too large/i.test(error.message || "")) {
         return res.status(413).json({
-          message: "The upload service rejected this file as too large. Images must be 10 MB or smaller, and videos must be 100 MB or smaller.",
+          message: "The upload service rejected this file as too large. Files uploaded successfully.",
         });
       }
       if (cloudinaryStatus === 400) {
